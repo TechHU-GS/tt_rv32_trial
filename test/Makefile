@@ -1,0 +1,64 @@
+# Makefile
+# See https://docs.cocotb.org/en/stable/quickstart.html for more info
+
+# defaults
+SIM ?= icarus
+FST ?= -fst # Use more efficient FST format
+TOPLEVEL_LANG ?= verilog
+SRC_DIR = $(PWD)/../src
+PROJECT_SOURCES = project.v \
+	latch_mem.v \
+	crc16_engine.v \
+	crc16_peripheral.v \
+	i2c_master.v \
+	i2c_peripheral.v \
+	watchdog.v \
+	rtc_counter.v \
+	seal_register.v \
+	tinyQV/cpu/tinyqv.v \
+	tinyQV/cpu/alu.v \
+	tinyQV/cpu/core.v \
+	tinyQV/cpu/counter.v \
+	tinyQV/cpu/cpu.v \
+	tinyQV/cpu/decode.v \
+	tinyQV/cpu/mem_ctrl.v \
+	tinyQV/cpu/qspi_ctrl.v \
+	tinyQV/cpu/register.v \
+	tinyQV/cpu/latch_reg.v \
+	tinyQV/peri/uart/uart_tx.v \
+	tinyQV/peri/uart/uart_rx.v \
+	tinyQV/peri/spi/spi.v
+
+ifneq ($(GATES),yes)
+
+# RTL simulation:
+SIM_BUILD				= sim_build/rtl
+VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
+
+else
+
+# Gate level simulation:
+SIM_BUILD				= sim_build/gl
+COMPILE_ARGS    += -DGL_TEST
+COMPILE_ARGS    += -DFUNCTIONAL
+COMPILE_ARGS    += -DSIM
+VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13g2/libs.ref/sg13g2_io/verilog/sg13g2_io.v
+VERILOG_SOURCES += $(PDK_ROOT)/ihp-sg13g2/libs.ref/sg13g2_stdcell/verilog/sg13g2_stdcell.v
+
+# this gets copied in by the GDS action workflow
+VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
+
+endif
+
+# Allow sharing configuration between design and testbench via `include`:
+COMPILE_ARGS 		+= -I$(SRC_DIR)
+
+# Include the testbench sources:
+VERILOG_SOURCES += $(PWD)/tb.v
+TOPLEVEL = tb
+
+# List test modules to run, separated by commas and without the .py suffix:
+COCOTB_TEST_MODULES = test
+
+# include cocotb's make rules to take care of the simulator setup
+include $(shell cocotb-config --makefiles)/Makefile.sim
